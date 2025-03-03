@@ -1,19 +1,24 @@
 # sra/leaflet/app.R
 # make interactive map of SRA metagenomic samples
 # created by WRF 2021-04-11
-# last updated 2024-10-27
+# last updated 2025-03-03
 
 library(shiny)
 library(leaflet)
 library(dplyr)
 library(DT)
 
+VERSION="2025-03-03"
+
 # current host of this file at:
-# https://bitbucket.org/wrf/subsurface2017/downloads/
+# https://bitbucket.org/wrf/datasets/downloads/
 #
 #inputfilename = "~/git/taxonomy_database/data/NCBI_SRA_Metadata_Full_20220117.metagenomes_latlon-fixed.h100k.tab"
 #inputfilename = "~/git/taxonomy_database/data/NCBI_SRA_Metadata_Full_20220117.metagenomes_latlon-fixed.tab.gz"
 inputfilename = "~/git/taxonomy_database/data/NCBI_SRA_Metadata_Full_20220117.metagenomes_latlon-fixed.Rds"
+if (!file.exists(inputfilename)){
+  print( paste("CANNOT FIND METAGENOME TABLE FILE:",inputfilename ) )
+}
 
 # v2 headers                 1              2               3             4          5              6           7
 #                        8       9       10         11              12
@@ -96,6 +101,40 @@ items_per_cat = unlist(lapply(all_categories_list,length))
 # assign numbers for each category to all metagenomes
 all_cat_numerical_values = rep( seq(1,length(all_categories_list),1), items_per_cat)
 #metagenome_type_code = all_cat_numerical_values[match(metagenome_type,all_categories)]
+total_counts_per_cat = lapply( all_categories_list, 
+                               function(x) {sum(metagenome_cat_table[match( x, names(metagenome_cat_table),nomatch = 0 )])} )
+# plasticcols
+# metagenome_cat_table[plasticcols]
+# sum(metagenome_cat_table[match( plasticcols, names(metagenome_cat_table),nomatch = 0 )])
+
+
+# display categories in UI as "Human (140979)"
+cats1_choices = setNames( as.list(1:10), 
+                          c(paste0("Human (", total_counts_per_cat[1], ")"),
+                            paste0("Guts (", total_counts_per_cat[2], ")"),
+                            paste0("Other body (", total_counts_per_cat[3], ")"),
+                            paste0("Aquatic animals (", total_counts_per_cat[4], ")"),
+                            paste0("Terrestrial animals (", total_counts_per_cat[5], ")"),
+                            paste0("Plants, leaves, roots (", total_counts_per_cat[6], ")"),
+                            paste0("Algae (", total_counts_per_cat[7], ")"),
+                            paste0("Ocean waters (", total_counts_per_cat[8], ")"),
+                            paste0("Fresh waters or ice (", total_counts_per_cat[9], ")"),
+                            paste0("Earth (incl. sediment) (", total_counts_per_cat[10], ")")
+                          )
+)
+cats2_choices = setNames( as.list(11:20), 
+                          c(paste0("Industrial process (", total_counts_per_cat[11], ")"),
+                            paste0("Oil and gas (", total_counts_per_cat[12], ")"),
+                            paste0("Electrical process (", total_counts_per_cat[13], ")"),
+                            paste0("City environment (", total_counts_per_cat[14], ")"),
+                            paste0("Air (", total_counts_per_cat[15], ")"),
+                            paste0("Microbial process (", total_counts_per_cat[16], ")"),
+                            paste0("Food (", total_counts_per_cat[17], ")"),
+                            paste0("Plastic (", total_counts_per_cat[18], ")"),
+                            paste0("Synthetic (", total_counts_per_cat[19], ")"),
+                            paste0("Unclassified (", total_counts_per_cat[20], ")")
+                          )
+)
 
 print( paste( "# Building point popup labels", Sys.time() ) ) # unsure why this takes so long
 # should end up looking like
@@ -132,7 +171,7 @@ print( paste( "# Starting user interface", Sys.time() ) )
 # begin actual shiny code
 ui <- fluidPage(
 
-  titlePanel("NCBI SRA Metagenomic Samples", windowTitle = "NCBI SRA Metagenomic Samples"),
+  titlePanel(paste0("NCBI SRA Metagenomic Samples v",VERSION), windowTitle = paste0("NCBI SRA Metagenomic Samples v",VERSION)),
   
   # Sidebar layout with input and output definitions ----
   verticalLayout(
@@ -155,7 +194,7 @@ ui <- fluidPage(
              checkboxInput("nameoverlay", "Placename overlay", value = FALSE),
              sliderInput(inputId = "year",
                          label = "Year",
-                         min = 1990,
+                         min = 1980,
                          max = 2025,
                          value = c(1990,2025),
                          sep=""
@@ -165,24 +204,13 @@ ui <- fluidPage(
       column(3,
              checkboxGroupInput("cats1", 
                                 h3("Metagenome categories"), 
-                                choices = list("Human" = 1, "Guts" = 2, "Other body" = 3,
-                                               "Aquatic animals" = 4, "Terrestrial animals" = 5, 
-                                               "Plants" = 6,
-                                               "Algae" = 7,
-                                               "Ocean waters" = 8, "Fresh waters or ice" = 9, 
-                                               "Earth (any)" = 10 ),
+                                choices = cats1_choices,
                                 selected = 7
                                 )
              ),
       column(2, 
              checkboxGroupInput("cats2", "",
-                                choices = list("Industrial process" = 11, 
-                                               "Oil and gas" = 12,
-                                               "Electrical process" = 13,
-                                               "City environment" = 14, "Air" = 15,
-                                               "Microbial process" = 16, "Food" = 17, 
-                                               "Plastic" = 18, "Synthetic" = 19, 
-                                               "Unclassified" = 20)
+                                choices = cats2_choices
                                ),
              selectInput("subMetaCatSelect", "Select subcategories:",
                          c("All"), selected=1)

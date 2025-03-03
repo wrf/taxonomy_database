@@ -217,6 +217,10 @@ These two below are examples that appear to be errors, but it is not clear where
 
 ![off_location_typo_likely_error_screenshot.jpg](https://github.com/wrf/taxonomy_database/blob/master/images/off_location_typo_likely_error_screenshot.jpg)
 
+These two samples (from the same project) are similar, where the latitude is probably correct, but the stated longitude is 22E, though was probably supposed to be 122W (so -122). The other is stated as 40E but should probably be 40W (meaning -40).
+
+![off_location_desert_likely_typo_screenshot_2.jpg](https://github.com/wrf/taxonomy_database/blob/master/images/off_location_desert_likely_typo_screenshot_2.jpg)
+
 The given geographic place may also be quite offset from the given lat-lon.
 
 ![random_spots_in_desert_errors.jpg](https://github.com/wrf/taxonomy_database/blob/master/images/random_spots_in_desert_errors.jpg)

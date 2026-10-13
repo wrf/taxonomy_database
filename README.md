@@ -39,54 +39,36 @@ Then generate the summary barplot using the R script:
 `Rscript taxon_barplot.R wgs_selector_tsa_only_20220606.w_king.tsv`
 
 ## counting phyla from all of NCBI SRA ##
-As of June 2022, [NCBI SRA](https://www.ncbi.nlm.nih.gov/sra) has over 16 million samples. Previously in May 2021 [NCBI Trace Archive](https://trace.ncbi.nlm.nih.gov/Traces/index.html?view=mirroring) contained over 10M entries, accounting for [22 petabases](https://trace.ncbi.nlm.nih.gov/Traces/sra/sra_stat.cgi) (quadruple increase from 6 petabases at the end of 2017). 
+As of December 2025, [NCBI SRA](https://www.ncbi.nlm.nih.gov/sra) has over 38 million samples. Previously in 2025, [NCBI Trace Archive](https://trace.ncbi.nlm.nih.gov/Traces/index.html?view=mirroring) had over 16M samples, and before in May 2021 it contained over 10M entries, accounting for [22 petabases](https://trace.ncbi.nlm.nih.gov/Traces/sra/sra_stat.cgi) (quadruple increase from 6 petabases at the end of 2017). 
 
 ![sra_stat_20241025.double_plot.png](https://github.com/wrf/taxonomy_database/blob/master/images/sra_stat_20241025.double_plot.png)
 
-Chordates (mostly human samples, or mouse) account for over 3.8 million of those, and "uncategorized" samples (probably environmental metagenomic samples) account for over 2.6 million.
+In 2025, Chordates (mostly human samples, or mouse) account for over 10.3 million of those, and "uncategorized" samples (probably environmental metagenomic samples) account for over 9.6 million. Covid samples (Orthornavirae) account for almost as many.
 
-![NCBI_SRA_Metadata_Full_20210104.w_kingdom.png](https://github.com/wrf/taxonomy_database/blob/master/images/NCBI_SRA_Metadata_Full_20210104.w_kingdom.png)
+![NCBI_SRA_Metadata_Full_20251216.sample_ext.kingdom.png](https://github.com/wrf/taxonomy_database/blob/master/images/NCBI_SRA_Metadata_Full_20251216.sample_ext.kingdom.png)
 
-The entire [metadata library of SRA can be downloaded](https://ftp.ncbi.nlm.nih.gov/sra/reports/Metadata/), and then parsed directly from the `.tar.gz` file (which is several Gb). In general, the folder structure can be viewed from the tarball with:
+The entire [metadata library of SRA can be downloaded](https://ftp.ncbi.nlm.nih.gov/sra/reports/Metadata/), and then parsed directly from the `.tar.gz` file (which is several Gb). The link is here for the `_Full_` data archives:
+
+[https://ftp.ncbi.nlm.nih.gov/sra/reports/Metadata/](https://ftp.ncbi.nlm.nih.gov/sra/reports/Metadata/)
+
+In general, the folder structure can be viewed from the tarball with:
 
 `tar -tzf NCBI_SRA_Metadata_Full_20180402.tar.gz | more`
 
-Reading from the archive took a long time (rather slowly over several days with 1 CPU). As the file became rapidly larger over the years, and I was extracting more data from the archive, the run time approached a month yet still demanded around 20Gb of memory. Thus, a new version using glob on the unzipped archive was implemented. This trades time and memory for harddive space, as the zipped archive (April 2021) is 4.8Gb, while the unzipped archive is 169Gb (97% compression). It should be noted that `gzip -l` will not give accurate measures of compression rate for files this size.
+It is now preferable for other operations to use [another script to produce a longer table](https://github.com/wrf/taxonomy_database/blob/master/parse_long_sra_metadata.py) of 12 columns for downstream analyses. Based on the xml files present, a large number of folders do not have a `sample.xml` file, which creates a long list of warnings in the script. An example STDERR is shown for the command below.
+
+`~/git/taxonomy_database/parse_long_sra_metadata.py NCBI_SRA_Metadata_Full_20251216.tar.gz > NCBI_SRA_Metadata_Full_20251216.sample_ext.tab 2> NCBI_SRA_Metadata_Full_20251216.sample_ext.log`
 
 ```
-touch starttime
-tar -zxpf NCBI_SRA_Metadata_Full_20220117.tar.gz -C Full_20220117/
-touch endtime
-
-# -rw-rw-r--  1 user user           0 Jun 22 15:38 starttime
-# -rw-rw-r--  1 user user           0 Jun 23 15:13 endtime
-```
-
-This [first version](https://github.com/wrf/taxonomy_database/blob/master/parse_sra_metadata.py) generated a 4-column table containing: sample name, the SRA number, the NCBI Taxonomy number, the scientific name (species or environment). It is now preferable for other operations to use [another script to produce a longer table](https://github.com/wrf/taxonomy_database/blob/master/parse_long_sra_metadata.py) of 12 columns for downstream analyses. Based on the xml files present, a large number of folders do not have a `sample.xml` file, which creates a long list of warnings in the script. An example STDERR is shown for the command below.
-
-`./parse_long_sra_metadata.py NCBI_SRA_Metadata_Full_20210104.tar.gz > NCBI_SRA_Metadata_Full_20210104.samples_ext.tab 2> NCBI_SRA_Metadata_Full_20210104.samples.log`
-
-```
-# parsing metadata from NCBI_SRA_Metadata_Full_20190914.tar.gz  Wed Dec 11 12:24:59 2019
-# 100 WARNINGS, WILL NOT DISPLAY MORE  Wed Dec 11 12:42:42 2019
-# 100000 folders  Thu Dec 12 20:32:08 2019
-# 200000 folders  Sat Dec 14 02:31:20 2019
-# 300000 folders  Sun Dec 15 06:28:39 2019
-# 400000 folders  Mon Dec 16 08:23:30 2019
-# 500000 folders  Tue Dec 17 08:14:53 2019
-# 600000 folders  Wed Dec 18 05:59:39 2019
-# 700000 folders  Thu Dec 19 02:02:55 2019
-# 800000 folders  Thu Dec 19 19:42:26 2019
-# 900000 folders  Fri Dec 20 11:20:12 2019
-# 1000000 folders  Sat Dec 21 00:52:02 2019
-# 1100000 folders  Sat Dec 21 12:21:58 2019
-# 1200000 folders  Sat Dec 21 21:50:16 2019
-# 1300000 folders  Sun Dec 22 05:14:40 2019
-# Last folder was 1391232, ERA542143/ERA542143.sample.xml  Sun Dec 22 10:09:16 2019
-# Process completed in 15704.3 minutes
-# Found 1391232 folders, and 6298073 samples
-# Found 4222631 members not in folders
-# Could not find samples for 182338 folders
+# parsing metadata from NCBI_SRA_Metadata_Full_20251216.tar.gz  Mon Oct 12 18:04:25 2026
+# 100000 folders, 515190 samples, 44939 experiments, 4977 attributes, 0 tar members cached, 439.5 MB peak RAM  Mon Oct 12 18:05:13 2026
+...
+# 7300000 folders, 38544505 samples, 3294478 experiments, 87330 attributes, 0 tar members cached, 2777.3 MB peak RAM  Mon Oct 12 19:17:48 2026
+# Process completed in 73.9 minutes
+# Found 27054128 members with 7350549 folders, for 38826260 samples and 3317277 experiments
+# Found 11315619 non-folder-files, last one was ERA052144/ERA052144.submission.xml
+# Could not find experimental details for 4033275 folders
+# Could not find samples for 2279869 folders
 ```
 
 The long table (from `parse_long_sra_metadata.py`) is then processed with the taxonomy database to make a 4-column table, of species name, kingdom, phylum and class. This can be added to any existing spreadsheet or processed into the barplot. Here, the numbers are used as input by adding the option `--numbers` to `parse_ncbi_taxonomy.py`. This requires the NCBI Taxonomy data ([see above](https://github.com/wrf/taxonomy_database#adding-kingdom-etc))
@@ -111,11 +93,11 @@ Almost a quarter of the samples are metagenomic, i.e. those in the "None" catego
 
 `./parse_ncbi_taxonomy.py -i NCBI_SRA_Metadata_Full_20210104.samples_ext.tab -n ~/db/taxonomy-2021-04-22/names.dmp -o ~/db/taxonomy-2021-04-22/nodes.dmp --numbers --samples --metagenomes-only > NCBI_SRA_Metadata_Full_20210104.metagenomes.tab`
 
-This is again used as input for the Rscript, to generate another barplot. Obviously, human samples account for a major part, though apparently `soil` has taken the lead from 2018 to 2019, but was overtaken again in 2020.
+This is again used as input for the Rscript, to generate another barplot. Obviously, human samples account for a major part, though apparently `soil` has taken the lead from 2018 to 2019, but was overtaken again in 2020, and now is back in the lead in 2025.
 
 `Rscript metagenomes_barplot.R NCBI_SRA_Metadata_Full_20210104.metagenomes.tab`
 
-![NCBI_SRA_Metadata_Full_20210104.metagenomes.png](https://github.com/wrf/taxonomy_database/blob/master/images/NCBI_SRA_Metadata_Full_20210104.metagenomes.png)
+![NCBI_SRA_Metadata_Full_20251216.sample_ext.metagenomes](https://github.com/wrf/taxonomy_database/blob/master/images/NCBI_SRA_Metadata_Full_20251216.sample_ext.metagenomes.png)
 
 ## Map of metagenomes ##
 
@@ -255,6 +237,21 @@ $ head Paramacrobiotus_richtersi_GFGY01.renamed.fasta
 ```
 
 to preserve the information from Trinity components and allow better downstream identification of splice variants (perhaps from BLAST hits). This works for the vast majority of transcriptomes, which are assembled with Trinity, though it may be necessary to confirm for each sample.
+
+## old version of metadata archive ##
+
+Reading from the archive took a long time (rather slowly over several days with 1 CPU). As the file became rapidly larger over the years, and I was extracting more data from the archive, the run time approached a month yet still demanded around 20Gb of memory. Thus, a new version using glob on the unzipped archive was implemented. This trades time and memory for harddive space, as the zipped archive (April 2021) is 4.8Gb, while the unzipped archive is 169Gb (97% compression). It should be noted that `gzip -l` will not give accurate measures of compression rate for files this size.
+
+```
+touch starttime
+tar -zxpf NCBI_SRA_Metadata_Full_20220117.tar.gz -C Full_20220117/
+touch endtime
+
+# -rw-rw-r--  1 user user           0 Jun 22 15:38 starttime
+# -rw-rw-r--  1 user user           0 Jun 23 15:13 endtime
+```
+
+The [first version](https://github.com/wrf/taxonomy_database/blob/master/parse_sra_metadata.py) generated a 4-column table containing: sample name, the SRA number, the NCBI Taxonomy number, the scientific name (species or environment). Use of the full 12-column table is now preferred.
 
 ## getting kingdom from the transcriptome archive ##
 To add kingdom, phylum and class ranks to this table, so it can be more easily searched. Copy the `organism` column to a text file (here this is named as `sra_trace_species_list_2018-04-05.txt`). Then run:

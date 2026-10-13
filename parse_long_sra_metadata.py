@@ -1,45 +1,43 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 #
 # parse_sra_metadata.py v1 created by WRF 2018-04-24
 # v1.3 2022-04-27  more verbose, some bug fixes
+# v2.0 2026-06-26  change parser
+# v2.1 2026-10-12 bug fixes
 #
 
-'''parse_long_sra_metadata.py v1.3 last modified 2022-06-28
-    parses the SRA metadata tar.gz file, makes a 12-column text table
+'''parse_long_sra_metadata.py v2.0  last modified 2026-06-26
+   parses the SRA metadata tar.gz file, makes a 12-column text table
 
-    you must unzip the .tar.gz file
-    NOTE: the compression is probably about 97%, so a 4Gb .tar.gz will expand to 130Gb
+parse_long_sra_metadata.py NCBI_SRA_Metadata_Full_20251216.tar.gz > NCBI_SRA_Metadata_Full_20251216.sample_ext.tab 2> NCBI_SRA_Metadata_Full_20251216.sample_ext.log
+
+   download SRA metadata from:
+ftp://ftp.ncbi.nlm.nih.gov/sra/reports/Metadata/
+
+   to generally view the .tar.gz
+tar -tzf NCBI_SRA_Metadata_Full_20180402.tar.gz | more
+
+   some folders do not have sample information
+   this will print up to 100 warnings
+   to inspect individual elements in the .tar.gz, use -zxf
+tar -zxf NCBI_SRA_Metadata_Full_20190914.tar.gz SRA406976
+tar -zxf NCBI_SRA_Metadata_Full_20210104.tar.gz ERS861219
+'''
+
+old_doc_info="""
+   you can either unzip the .tar.gz file
+   NOTE: the compression is probably about 97%, so a 4Gb .tar.gz will expand to 130Gb
 
 mkdir 20210404_samples
 tar -zxpf 20210404_samples/NCBI_SRA_Metadata_Full_20210404.tar.gz -C 20210404_samples/
 parse_long_sra_metadata.py 20210404_samples/ > NCBI_SRA_Metadata_Full_20210404.sample_w_exp.tab 2> NCBI_SRA_Metadata_Full_20210404.sample_w_exp.log
 
-    original mode would directly parse the .tar.gz, this is still allowed
+   or directly parse the .tar.gz, this is still allowed
 parse_long_sra_metadata.py NCBI_SRA_Metadata_Full_20191130.tar.gz >  NCBI_SRA_Metadata_Full_20191130.sample_ext.tab
-    NOTE: parsing metadata can be slow due to the tar.gz size
-      above run took between 6-30 days (as SRA increased 4x between 2018 and 2021)
+   NOTE: parsing metadata can be slow due to the tar.gz size
+   above run took between 6-30 days (as SRA increased 4x between 2018 and 2021)
+"""
 
-    download SRA metadata from:
-ftp://ftp.ncbi.nlm.nih.gov/sra/reports/Metadata/
-
-    to generally view the .tar.gz
-tar -tzf NCBI_SRA_Metadata_Full_20180402.tar.gz | more
-
-    some folders do not have sample information
-    this will print up to 100 warnings
-    to inspect individual elements in the .tar.gz, use -zxf
-tar -zxf NCBI_SRA_Metadata_Full_20190914.tar.gz SRA406976
-tar -zxf NCBI_SRA_Metadata_Full_20210104.tar.gz ERS861219
-'''
-
-import sys
-import os
-import time
-import tarfile
-import unicodedata
-from glob import iglob
-from collections import Counter
-import xml.etree.ElementTree as ET
 
 # for interactive Python debug:
 debug='''
@@ -57,7 +55,7 @@ sample = xl[0]
 sl = sample.getchildren()
 '''
 
-debug2='''
+debug2="""
 import xml.etree.ElementTree as ET
 member = "SRA694253"
 samplename = "{0}/{0}.sample.xml".format(member)
@@ -67,229 +65,492 @@ sample = xl[0]
 sl = sample.getchildren()
 sl[4].getchildren()[0].getchildren()[0].text
 sl[4].getchildren()[0].getchildren()[1].text
-'''
+"""
 
-if len(sys.argv) < 2:
-	sys.stderr.write(__doc__)
-else:
-	starttime = time.time()
+##############################
 
-	membercounter = 0
-	foldercounter = 0
-	nonfolders = 0 # probably other files like run.xml submission.xml
-	lastnonfolder = ""
+import sys
+import os
+import time
+import tarfile
+import subprocess
+import resource
+from glob import iglob
+from collections import Counter
+from lxml import etree
 
-	samplecounter = 0
-	exptcounter = 0
-	noexptcounter = 0 # no expt info file
-	nosamplecounter = 0 # no sample info file
-	broken_xml_counter = 0 #
-	empty_sample_counter = 0 # file exists, but contains no attributes, so make TypeError
-	unicode_error_counter = 0 # track weird unicode problems, usually either location name or latlon
+WARNMAX = 100
 
+##############################
 
-	WARNMAX = 100
+def open_tar_stream(path, use_pigz=True):
+    """
+    Open tar or tar.gz in streaming mode.
 
-	sra_is_glob = False
-	sra_is_tar = False
+    For .tar.gz, pigz is used if available and requested.
+    This avoids Python gzip becoming the main bottleneck.
+    """
+    if path.endswith(".gz") and use_pigz:
+        try:
+            proc = subprocess.Popen(
+                ["pigz", "-dc", path],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            tar = tarfile.open(fileobj=proc.stdout, mode="r|")
+            #tar = tarfile.open(fileobj=proc.stdout, mode="r|", stream=True)
+            return tar, proc
+        except FileNotFoundError:
+            pass
 
-	verbose = False
+    mode = "r|gz" if path.endswith(".gz") else "r|"
+    return tarfile.open(path, mode), None
+    #return tarfile.open(path, mode, stream=True), None
 
-	expt_attribute_counter = Counter()
-	sample_attribute_counter = Counter()
+##############################
 
-	# check for .gz
-	sra_metadata_source = sys.argv[1]
+def folder_from_member_name(name):
+    return name.split("/", 1)[0]
 
-	# set up multiple variables and functions differently
-	# after the XML parsing step, everything is the same
-	if os.path.isdir(sra_metadata_source): # is unzipped dir, so must glob
-		metadata = os.path.join(sra_metadata_source, "*")
-		if verbose:
-			sys.stderr.write("### glob {}\n".format(metadata) )
-		sra_iter_obj = iglob(metadata)
-		sra_is_glob = True
-		member_dir_check = lambda x: os.path.isdir(x)
-		fex_open = lambda x: open(x, 'r')
-		get_membername = lambda x: os.path.basename(x)
-		leading_folder = sra_metadata_source # so .xml names read as NCBI_SRA_Metadata_Full_20200924/SRA070055/SRA070055.sample.xml
+##############################
 
-	# is .tar or .tar.gz
-	elif os.path.isfile(sra_metadata_source):
-		if sra_metadata_source.rsplit(".",1)[-1]==".gz":
-			tar_openmode = "r:gz"
-		else:
-			tar_openmode = "r"
-		metadata = tarfile.open(name=sra_metadata_source, mode=tar_openmode)
-		sra_iter_obj = metadata.getmembers()
-		sra_is_tar = True
-		member_dir_check = lambda x: x.isdir()
-		fex_open = lambda x: metadata.extractfile(x)
-		get_membername = lambda x: x.name
-		leading_folder = "" # so that .xml names read as SRA070055/SRA070055.sample.xml
+def parse_experiment_xml(raw):
+    wanted_tags = {  "LIBRARY_STRATEGY",   "LIBRARY_SOURCE",   "LIBRARY_SELECTION" }
+    library_attrs = {}
+    all_attributes = set()
 
-	else: # should never occur
-		sys.exit("ERROR: cannot find file or folder {}".format(sra_metadata_source) )
-
-	sys.stderr.write("# parsing metadata from {}  {}\n".format( sra_metadata_source, time.asctime() ) )
-	for member in sra_iter_obj:
-		membercounter += 1
-		membername = get_membername(member)
-		if member_dir_check(member):
-			foldercounter += 1
-			if not foldercounter % 100000:
-				sys.stderr.write("# {} folders  {}\n".format(foldercounter, time.asctime() ) )
-
-			# extract experiment information, to allow later sorting of genomic, RNAseq, amplicon, etc
-			# library strategy possibilities include:
-			# WGA WGS WXS RNA-Seq miRNA-Seq WCS CLONE POOLCLONE AMPLICON CLONEEND
-			# whole genome assembly; whole genome sequencing; whole exome sequencing; RNA-Seq; micro RNA sequencing
-			# whole chromosome random sequencing;
-			experimentname = "{1}{0}/{0}.experiment.xml".format( membername, leading_folder )
-			try:
-				exp_fex = fex_open(experimentname)
-			except (IOError, KeyError) as ex: # meaning using glob mode, or tar.gz mode, respectively
-				noexptcounter += 1
-				exp_fex = None
-				# do not skip entry, check sample first
-			library_attrs = {} # reset each folder
-			if exp_fex is not None:
-				exp_xmltree = ET.fromstring(exp_fex.read())
-				exptcounter += 1
-				for exp_elem in exp_xmltree.iter():
-					if exp_elem.text:
-						library_attrs[exp_elem.tag] = exp_elem.text.strip()
-			# .getchildren() DEPRICATED in python3
-			#	expxl = exp_xmltree.getchildren()
-			#	for exptdata in expxl:
-			#		el = exptdata.getchildren()
-			#		for einfo in el: # iterate through IDENTIFIERS TITLE STUDY_REF DESIGN PLATFORM PROCESSING
-			#			if einfo.tag=="DESIGN":
-			#				for subattr in einfo.getchildren():
-			#					if subattr.tag=="LIBRARY_DESCRIPTOR":
-			#						for subsubattr in subattr.getchildren(): # contains LIBRARY_LAYOUT LIBRARY_NAME LIBRARY_STRATEGY LIBRARY_SOURCE LIBRARY_SELECTION}
-			#							subsubattr_text = subsubattr.text
-			#							if subsubattr_text is not None:
-			#								library_attrs[subsubattr.tag] = subsubattr.text.strip()
-				expt_attribute_counter.update( library_attrs.keys() )
-			# library source
-			# GENOMIC TRANSCRIPTOMIC METAGENOMIC METATRANSCRIPTOMIC SYNTHETIC VIRAL RNA OTHER
-
-			# extract sample information, metagenome categories, latlon, date, etc
-			samplename = "{1}{0}/{0}.sample.xml".format( membername, leading_folder )
-			try:
-				sam_fex = fex_open(samplename)
-			except (IOError, KeyError) as ex: # meaning using glob mode, or tar.gz mode, respectively
-				nosamplecounter += 1
-				if nosamplecounter < WARNMAX:
-					sys.stderr.write("WARNING: CANNOT FIND ITEM {}, {}, SKIPPING  {}\n".format(foldercounter, samplename, time.asctime() ) )
-				elif nosamplecounter == WARNMAX:
-					sys.stderr.write("# {} WARNINGS, WILL NOT DISPLAY MORE  {}\n".format(WARNMAX, time.asctime() ) )
-				continue
-			#sys.stderr.write("# reading sample info from {}\n".format(samplename))
-			try:
-				sam_xmltree = ET.fromstring( sam_fex.read() )
-			except ET.ParseError: # xml.etree.ElementTree.ParseError: unclosed token: line 12232, column 4
-				broken_xml_counter += 1
-				sys.stderr.write("WARNING: BROKEN XML {} FOLDER {}\n".format(accession, foldercounter) )
-				continue
-
-			#samxl = sam_xmltree.getchildren() # should be SAMPLE_SET of 1 or more SAMPLE
-			#sys.stderr.write("{}\n".format(samplename))
-			for sample in list(sam_xmltree):
-				samplecounter += 1
-				#sl = sample.getchildren()
-				# should be [<Element 'IDENTIFIERS' at 0x7fe2b5879dd0>, <Element 'TITLE' at 0x7fe2b5879e90>, <Element 'SAMPLE_NAME' at 0x7fe2b5879ed0>, <Element 'DESCRIPTION' at 0x7fe2b5879fd0>, <Element 'SAMPLE_LINKS' at 0x7fe2b5885050>, <Element 'SAMPLE_ATTRIBUTES' at 0x7fe2b58851d0>]
-				# >>> sample.attrib
-				# {'alias': 'SAMD00028700', 'accession': 'DRS023861'}
-				namedict = {}
-				sampleattrs = {}
-				for sinfo in list(sample):
-					if sinfo.tag=="SAMPLE_ATTRIBUTES":
-						for subattr in list(sinfo):
-							subsubattr = list(subattr) # should be list
-							if len(subsubattr) > 1:
-								sampleattrs[subsubattr[0].text] = subsubattr[1].text
-							else: # this may become a warning later
-								sampleattrs[subsubattr[0].text] = "NO_VALUE"
-					if sinfo.tag=="SAMPLE_NAME":
-						for subinfo in list(sinfo):
-							namedict[subinfo.tag] = subinfo.text
-						try:
-							rawsamplealias = sample.attrib.get("alias",None)
-							if rawsamplealias is not None:
-								#samplealias = unicodedata.normalize('NFKD', unicode(rawsamplealias)).encode("ascii",errors="replace")
-								#samplealias = rawsamplealias.encode("ascii",errors="replace")
-								# remove any tabs within aliases, for appx 100 samples, but still screws up counts
-								samplealias = str(rawsamplealias).replace("\t"," ")
-						# ERROR WITH ERA542436/ERA542436.sample.xml, {'center_name': 'ANIMAL HEALTH TRUST', 'alias': u'\xd3sk E', 'accession': 'ERS1013701'}
-						except UnicodeEncodeError:
-						# caused UnicodeEncodeError due to '\xa0' in some strings
-						# '\xa0' apparently is a non-standard space
-							samplealias = "ERROR"
-				# add attributes to Counter
-				# this may be necessary for future debugging, as some attibutes may not be identical between meta data packages on SRA
-				sample_attribute_counter.update( sampleattrs.keys() )
-
-				# accession should be the SRA number, like SRA070055
-				accession = sample.attrib.get("accession",None)
-
-				# if somehow neither exists, skip
-				if accession is None and samplealias is None:
-					continue
-
-				# combine all columns
-				# namedict should have attributes, even if sample is a metagenome
-				sample_columns = [ membername, samplealias, accession, namedict.get('TAXON_ID',None), namedict.get('SCIENTIFIC_NAME',None), sampleattrs.get("lat_lon","VOID"), sampleattrs.get("collection_date","NA"), sampleattrs.get("isolation_source","NA"), sampleattrs.get("geo_loc_name","NA") ]
-				expt_columns = [ library_attrs.get("LIBRARY_STRATEGY","NA"), library_attrs.get("LIBRARY_SOURCE","NA"), library_attrs.get("LIBRARY_SELECTION","NA") ]
-				out_columns = sample_columns + expt_columns
-				# print line
-				try:
-					outline = "{}\n".format( "\t".join(out_columns) )
-					norm_outline = str(outline).encode("ascii",errors="replace").decode()
-					sys.stdout.write( outline )
-				except TypeError: # sequence item 4: expected str instance, NoneType found
-					# occurs when sample XML file exists, but has no attributes
-					empty_sample_counter += 1
-					sys.stderr.write("WARNING: NO SAMPLE OR EXPT DATA {} FOLDER {}\n".format(accession, foldercounter) )
-				except UnicodeEncodeError: # probably mojibake from bad encoding on old sample attributes
-					unicode_error_counter += 1
-					#norm_outline = str(outline).decode("utf-8").encode("ascii",errors="replace")
-					sys.stderr.write("WARNING: UNICODE ISSUE {} FOLDER {}\n".format(accession, foldercounter) )
-		else: # meaning isdir() is false, so may be a file
-			lastnonfolder = membername
-			nonfolders += 1
+    root = etree.fromstring(raw)
+    for elem in root.iter():
+        if elem.text and elem.text.strip():
+            all_attributes.add(elem.tag)
+            if elem.tag in wanted_tags:
+                library_attrs[elem.tag] = elem.text.strip()
+    return library_attrs, all_attributes
 
 
-	# report stats of total run
-	if nosamplecounter > WARNMAX:
-		sys.stderr.write("# Last folder was {}, {}  {}\n".format(foldercounter, samplename, time.asctime() ) )
-	sys.stderr.write("# Process completed in {:.1f} minutes\n".format( (time.time()-starttime)/60 ) )
-	sys.stderr.write("# Found {} members with {} folders, for {} samples and {} experiments\n".format( membercounter, foldercounter , samplecounter, exptcounter ) )
-	if nonfolders: # if any files were not in the normal SRA format folders
-		sys.stderr.write("# Found {} non-folder-files, last one was {}\n".format( nonfolders, lastnonfolder) )
-	if noexptcounter:
-		sys.stderr.write("# Could not experimental details for {} folders\n".format( noexptcounter ) )
-	if nosamplecounter:
-		sys.stderr.write("# Could not find samples for {} folders\n".format( nosamplecounter ) )
-	if broken_xml_counter:
-		sys.stderr.write("# Samples with corrupted XML {}\n".format( broken_xml_counter ) )
-	if empty_sample_counter:
-		sys.stderr.write("# No attributes for {} samples\n".format( empty_sample_counter ) )
-	if unicode_error_counter:
-		sys.stderr.write("# Unicode encoding problems for {} samples\n".format( unicode_error_counter ) )
-	# report table of attributes
-	sys.stderr.write("### Common sample attributes included:\n")
-	for k,v in sample_attribute_counter.items():
-		try:
-			sys.stderr.write("_SAMPLE_ATTR\t{}\t{}\n".format( k, v ) )
-		except UnicodeEncodeError: # skip entry, including at least u'\xb0' (degree)
-			sys.stderr.write("_SAMPLE_ATTR\t{}\t{}\n".format( str(k).encode("utf-8"), v ) )
-	sys.stderr.write("### Common expt design attributes included:\n")
-	for k,v in expt_attribute_counter.items():
-		try:
-			sys.stderr.write("_EXPT_ATTR\t{}\t{}\n".format( k, v ) )
-		except UnicodeEncodeError:
-			sys.stderr.write("_EXPT_ATTR\t{}\t{}\n".format( str(k).encode("utf-8"), v ) )
+##############################
 
-#
+def parse_sample_xml(raw):
+    root = etree.fromstring(raw)
+
+    for sample in root:
+        namedict = {}
+        sampleattrs = {}
+
+        samplealias = sample.attrib.get("alias", None)
+        if samplealias is not None:
+            samplealias = str(samplealias).replace("\t", " ")
+
+        accession = sample.attrib.get("accession", None)
+
+        for sinfo in sample:
+            if sinfo.tag == "SAMPLE_NAME":
+                for subinfo in sinfo:
+                    namedict[subinfo.tag] = subinfo.text
+
+            elif sinfo.tag == "SAMPLE_ATTRIBUTES":
+                for subattr in sinfo:
+                    children = list(subattr)
+
+                    if len(children) > 1:
+                        key = children[0].text
+                        val = children[1].text
+                        if key is not None:
+                            sampleattrs[key] = val if val is not None else "NO_VALUE"
+
+                    elif len(children) == 1:
+                        key = children[0].text
+                        if key is not None:
+                            sampleattrs[key] = "NO_VALUE"
+
+        yield samplealias, accession, namedict, sampleattrs
+
+##############################
+
+def write_output_row(
+    out_handle,
+    folder,
+    samplealias,
+    accession,
+    namedict,
+    sampleattrs,
+    library_attrs,
+):
+    sample_columns = [
+        folder,
+        samplealias or "NA",
+        accession or "NA",
+        namedict.get("TAXON_ID", "NA"),
+        namedict.get("SCIENTIFIC_NAME", "NA"),
+        sampleattrs.get("lat_lon", "VOID"),
+        sampleattrs.get("collection_date", "NA"),
+        sampleattrs.get("isolation_source", "NA"),
+        sampleattrs.get("geo_loc_name", "NA"),
+    ]
+
+    expt_columns = [
+        library_attrs.get("LIBRARY_STRATEGY", "NA"),
+        library_attrs.get("LIBRARY_SOURCE", "NA"),
+        library_attrs.get("LIBRARY_SELECTION", "NA"),
+    ]
+
+    row = sample_columns + expt_columns
+    row = [str(x).replace("\t", " ") if x is not None else "NA" for x in row]
+    out_handle.write("\t".join(row) + "\n")
+
+##############################
+
+def process_folder(
+    folder,
+    sample_raw,
+    experiment_raw,
+    out_handle,
+    err_handle,
+    debug_counters,
+    sample_attribute_counter,
+    expt_attribute_counter,
+):
+    """Process one complete SRA metadata folder."""
+
+    library_attrs = {}
+
+    # Experiment XML
+    if experiment_raw is None:
+        debug_counters["noexptcounter"] += 1
+    else:
+        try:
+            library_attrs, all_attributes = parse_experiment_xml(experiment_raw)
+            debug_counters["exptcounter"] += 1
+            expt_attribute_counter.update(all_attributes)
+
+        except etree.XMLSyntaxError:
+            debug_counters["broken_xml_counter"] += 1
+            err_handle.write(  "WARNING: BROKEN EXPERIMENT XML {}\n".format(folder) )
+
+    # Sample XML
+    if sample_raw is None:
+        debug_counters["nosamplecounter"] += 1
+        if debug_counters["nosamplecounter"] < WARNMAX:
+            err_handle.write(  "WARNING: CANNOT FIND SAMPLE XML {}\n".format(folder)  )
+        elif debug_counters["nosamplecounter"] == WARNMAX:
+            err_handle.write( "# {} WARNINGS, WILL NOT DISPLAY MORE\n".format(WARNMAX)  )
+        return
+
+    try:
+        parsed_any_sample = False
+
+        for samplealias, accession, namedict, sampleattrs in parse_sample_xml(sample_raw):
+            parsed_any_sample = True
+
+            debug_counters["samplecounter"] += 1
+            sample_attribute_counter.update(sampleattrs.keys())
+
+            if accession is None and samplealias is None:
+                debug_counters["empty_sample_counter"] += 1
+                continue
+
+            try:
+                write_output_row(
+                    out_handle,
+                    folder,
+                    samplealias,
+                    accession,
+                    namedict,
+                    sampleattrs,
+                    library_attrs,
+                )
+
+            except UnicodeEncodeError:
+                debug_counters["unicode_error_counter"] += 1
+                err_handle.write( "WARNING: UNICODE ISSUE {}\n".format(accession) )
+
+        if not parsed_any_sample:
+            debug_counters["empty_sample_counter"] += 1
+
+    except etree.XMLSyntaxError:
+        debug_counters["broken_xml_counter"] += 1
+        err_handle.write( "WARNING: BROKEN SAMPLE XML {}\n".format(folder)  )
+
+##############################
+
+def parse_tar_metadata(
+    tar_path,
+    out_handle,
+    err_handle,
+    debug_counters,
+    sample_attribute_counter,
+    expt_attribute_counter,
+    use_pigz=True,
+):
+    tar, proc = open_tar_stream(tar_path, use_pigz=use_pigz)
+
+    current_folder = None
+    current_sample = None
+    current_experiment = None
+
+
+    for member in tar:
+
+        debug_counters["membercounter"] += 1
+
+        name = member.name.rstrip("/")
+        folder = folder_from_member_name(name)
+
+        # Detect folder change
+        if folder != current_folder:
+
+            # Process completed folder
+            if current_folder is not None:
+                process_folder(
+                    current_folder,
+                    current_sample,
+                    current_experiment,
+                    out_handle,
+                    err_handle,
+                    debug_counters,
+                    sample_attribute_counter,
+                    expt_attribute_counter,
+                )
+
+            # Initialize next folder
+            current_folder = folder
+            current_sample = None
+            current_experiment = None
+
+        # Count directories
+        if member.isdir():
+            debug_counters["foldercounter"] += 1
+
+            if debug_counters["foldercounter"] % 100000 == 0:
+                tar.members.clear()
+                memory_mb = resource.getrusage( resource.RUSAGE_SELF  ).ru_maxrss / 1024
+                err_handle.write( "# {} folders, {} samples, {} experiments   {}".format(
+                    #"{} attributes, {} tar members cached, "
+                    #"{:.1f} MB peak RAM  {}\n".format(
+                        debug_counters["foldercounter"],
+                        debug_counters["samplecounter"],
+                        debug_counters["exptcounter"],
+                        len(sample_attribute_counter),
+                        #len(tar.members),
+                        #memory_mb,
+                        time.asctime(),
+                    )
+                )
+            continue
+
+        # Count non-regular entries
+        if not member.isfile():
+            debug_counters["nonfolders"] += 1
+            debug_counters["lastnonfolder"] = name
+            continue
+
+        # Skip unrelated XML files
+        if not (
+            name.endswith(".sample.xml")
+            or name.endswith(".experiment.xml")
+        ):
+            debug_counters["nonfolders"] += 1
+            debug_counters["lastnonfolder"] = name
+            continue
+
+        # Read XML
+        try:
+            fh = tar.extractfile(member)
+
+            if fh is None:
+                continue
+
+            raw = fh.read()
+
+        except (OSError, EOFError, tarfile.TarError) as exc:
+            err_handle.write(
+                "WARNING: COULD NOT READ {}: {}\n".format(name, exc)
+            )
+            continue
+
+        # Store only current folder's XML
+        if name.endswith(".sample.xml"):
+            current_sample = raw
+
+        elif name.endswith(".experiment.xml"):
+            current_experiment = raw
+
+    # Process final folder
+    if current_folder is not None:
+        process_folder(
+            current_folder,
+            current_sample,
+            current_experiment,
+            out_handle,
+            err_handle,
+            debug_counters,
+            sample_attribute_counter,
+            expt_attribute_counter,
+        )
+    tar.close()
+    if proc is not None:
+        proc.stdout.close()
+        proc.wait()
+
+##############################
+
+def parse_directory_metadata(metadata_dir, out_handle,  err_handle,  debug_counters,  sample_attribute_counter, expt_attribute_counter ):
+    """
+    Fallback mode for already-expanded metadata directories.
+
+    This preserves the old behavior where the input can be either a tar/tar.gz
+    file or an extracted directory.
+    """
+    for folder_path in iglob(os.path.join(metadata_dir, "*")):
+        debug_counters["membercounter"] += 1
+
+        if not os.path.isdir(folder_path):
+            debug_counters["nonfolders"] += 1
+            debug_counters["lastnonfolder"] = folder_path
+            continue
+
+        debug_counters["foldercounter"] += 1
+
+        if debug_counters["foldercounter"] % 100000 == 0:
+            err_handle.write( "# {} folders  {}\n".format( debug_counters["foldercounter"], time.asctime() ) )
+
+        folder = os.path.basename(folder_path)
+
+        experiment_xml = os.path.join(folder_path, f"{folder}.experiment.xml")
+        sample_xml = os.path.join(folder_path, f"{folder}.sample.xml")
+
+        library_attrs = {}
+
+        if os.path.exists(experiment_xml):
+            try:
+                with open(experiment_xml, "rb") as fh:
+                    library_attrs = parse_experiment_xml(fh.read())
+                debug_counters["exptcounter"] += 1
+                expt_attribute_counter.update(library_attrs.keys())
+            except etree.XMLSyntaxError:
+                debug_counters["broken_xml_counter"] += 1
+                err_handle.write( "WARNING: BROKEN EXPERIMENT XML {}\n".format(experiment_xml) )
+        else:
+            debug_counters["noexptcounter"] += 1
+
+        if not os.path.exists(sample_xml):
+            debug_counters["nosamplecounter"] += 1
+
+            if debug_counters["nosamplecounter"] < WARNMAX:
+                err_handle.write( "WARNING: CANNOT FIND ITEM {}, {}, SKIPPING  {}\n".format( debug_counters["foldercounter"], sample_xml, time.asctime() ) )
+            elif debug_counters["nosamplecounter"] == WARNMAX:
+                err_handle.write( "# {} WARNINGS, WILL NOT DISPLAY MORE  {}\n".format(  WARNMAX, time.asctime() ) )
+            continue
+
+        try:
+            with open(sample_xml, "rb") as fh:
+                raw = fh.read()
+
+            parsed_any_sample = False
+
+            for samplealias, accession, namedict, sampleattrs in parse_sample_xml(raw):
+                parsed_any_sample = True
+                debug_counters["samplecounter"] += 1
+                sample_attribute_counter.update(sampleattrs.keys())
+
+                if accession is None and samplealias is None:
+                    debug_counters["empty_sample_counter"] += 1
+                    continue
+
+                write_output_row(
+                    out_handle,
+                    folder,
+                    samplealias,
+                    accession,
+                    namedict,
+                    sampleattrs,
+                    library_attrs,
+                )
+
+            if not parsed_any_sample:
+                debug_counters["empty_sample_counter"] += 1
+
+        except etree.XMLSyntaxError:
+            debug_counters["broken_xml_counter"] += 1
+            err_handle.write(  "WARNING: BROKEN SAMPLE XML {}\n".format(sample_xml) )
+
+##############################
+
+def report_counters( debug_counters, sample_attribute_counter, expt_attribute_counter, starttime, err_handle,):
+
+    err_handle.write( "# Process completed in {:.1f} minutes\n".format( (time.time() - starttime) / 60 ) )
+    err_handle.write( "# Found {} members with {} folders, for {} samples and {} experiments\n".format( debug_counters["membercounter"], debug_counters["foldercounter"], debug_counters["samplecounter"],  debug_counters["exptcounter"] ) )
+
+    if debug_counters["nonfolders"]:
+        err_handle.write( "# Found {} non-folder-files, last one was {}\n".format( debug_counters["nonfolders"],  debug_counters["lastnonfolder"] ) )
+
+    if debug_counters["noexptcounter"]:
+        err_handle.write( "# Could not find experimental details for {} folders\n".format(  debug_counters["noexptcounter"] ) )
+
+    if debug_counters["nosamplecounter"]:
+        err_handle.write("# Could not find samples for {} folders\n".format(  debug_counters["nosamplecounter"] ) )
+
+    if debug_counters["broken_xml_counter"]:
+        err_handle.write("# Samples or experiments with corrupted XML {}\n".format( debug_counters["broken_xml_counter"] ) )
+
+    if debug_counters["empty_sample_counter"]:
+        err_handle.write(  "# No attributes for {} samples\n".format( debug_counters["empty_sample_counter"] ) )
+
+    if debug_counters["unicode_error_counter"]:
+        err_handle.write( "# Unicode encoding problems for {} samples\n".format( debug_counters["unicode_error_counter"] ) )
+
+    err_handle.write("### Common sample attributes included:\n")
+    for k, v in sample_attribute_counter.items():
+        try:
+            err_handle.write("_SAMPLE_ATTR\t{}\t{}\n".format(k, v))
+        except UnicodeEncodeError:
+            err_handle.write( "_SAMPLE_ATTR\t{}\t{}\n".format(str(k).encode("utf-8"), v) )
+
+    err_handle.write("### Common expt design attributes included:\n")
+    for k, v in expt_attribute_counter.items():
+        try:
+            err_handle.write("_EXPT_ATTR\t{}\t{}\n".format(k, v))
+        except UnicodeEncodeError:
+            err_handle.write( "_EXPT_ATTR\t{}\t{}\n".format(str(k).encode("utf-8"), v) )
+
+
+def main():
+    if len(sys.argv) < 2:
+        sys.stderr.write( __doc__ )
+        sys.exit(1)
+
+    starttime = time.time()
+    sra_metadata_source = sys.argv[1]
+
+    debug_counters = Counter()
+    sample_attribute_counter = Counter()
+    expt_attribute_counter = Counter()
+
+    sys.stderr.write( "# parsing metadata from {}  {}\n".format( sra_metadata_source, time.asctime() ) )
+    if os.path.isdir(sra_metadata_source):
+        parse_directory_metadata(
+            sra_metadata_source,
+            sys.stdout,
+            sys.stderr,
+            debug_counters,
+            sample_attribute_counter,
+            expt_attribute_counter,
+        )
+    elif os.path.isfile(sra_metadata_source):
+        parse_tar_metadata(
+            sra_metadata_source,
+            sys.stdout,
+            sys.stderr,
+            debug_counters,
+            sample_attribute_counter,
+            expt_attribute_counter,
+            use_pigz=True,
+        )
+    else:
+        sys.exit( "ERROR: cannot find file or folder {}".format(sra_metadata_source) )
+
+    report_counters( debug_counters, sample_attribute_counter,  expt_attribute_counter, starttime, sys.stderr )
+
+
+if __name__ == "__main__":
+    main()

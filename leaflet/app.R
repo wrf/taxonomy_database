@@ -2,20 +2,23 @@
 # make interactive map of SRA metagenomic samples
 # created by WRF 2021-04-11
 # last updated 2025-03-03
+# last updated 2026-10-13 added 2025 categories
 
 library(shiny)
 library(leaflet)
 library(dplyr)
 library(DT)
 
-VERSION="2025-03-03"
+VERSION="2026-10-13"
 
 # current host of this file at:
 # https://bitbucket.org/wrf/datasets/downloads/
 #
 #inputfilename = "~/git/taxonomy_database/data/NCBI_SRA_Metadata_Full_20220117.metagenomes_latlon-fixed.h100k.tab"
 #inputfilename = "~/git/taxonomy_database/data/NCBI_SRA_Metadata_Full_20220117.metagenomes_latlon-fixed.tab.gz"
-inputfilename = "~/git/taxonomy_database/data/NCBI_SRA_Metadata_Full_20220117.metagenomes_latlon-fixed.Rds"
+#inputfilename = "~/git/taxonomy_database/data/NCBI_SRA_Metadata_Full_20220117.metagenomes_latlon-fixed.Rds"
+#inputfilename = "~/git/taxonomy_database/data/NCBI_SRA_Metadata_Full_20251216.sample_ext.metagenomes_latlon_fixed.tab"
+inputfilename = "~/git/taxonomy_database/data/NCBI_SRA_Metadata_Full_20251216.sample_ext.metagenomes_latlon_fixed.Rds"
 if (!file.exists(inputfilename)){
   print( paste("CANNOT FIND METAGENOME TABLE FILE:",inputfilename ) )
 }
@@ -30,6 +33,7 @@ mgd_colunm_headers = c("sra_study_id", "sample_alias", "sra_sample_acc", "ncbi_i
 
 print(paste("# Reading", inputfilename, Sys.time() ))
 #metagenomedata = read.table(inputfilename, header=FALSE, sep="\t", stringsAsFactors=FALSE, col.names=mgd_colunm_headers )
+#saveRDS(metagenomedata, file="~/git/taxonomy_database/data/NCBI_SRA_Metadata_Full_20251216.sample_ext.metagenomes_latlon_fixed.Rds")
 metagenomedata = readRDS(file = inputfilename)
 print(paste("# File contains", dim(metagenomedata)[1], "items with", dim(metagenomedata)[2], "columns", Sys.time() ))
 

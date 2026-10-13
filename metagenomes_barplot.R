@@ -33,25 +33,101 @@ xmax = max(metagenomes)
 num_meta = length(metagenomes)
 
 # set up color categories
-humancols = c("human", "human oral", "human nasopharyngeal", "human skin", "human vaginal", "human reproductive system", "human lung", "human milk", "human blood", "human tracheal", "human saliva", "human eye", "human bile", "human sputum", "human semen", "human skeleton", "human urinary tract", "human brain","human viral")
-gutscols = c("gut", "feces", "human gut", "human feces", "mouse gut", "rat gut", "bovine gut", "pig gut", "sheep gut", "goat gut", "chicken gut", "insect gut", "fish gut", "invertebrate gut", "shrimp gut", "termite gut")
-miscbodycols = c("skin", "lung", "stomach", "vaginal", "oral", "milk", "respiratory tract", "upper respiratory tract", "oral-nasopharyngeal", "urogenital", "reproductive system", "placenta", "urine", "eye", "blood", "liver", "internal organ", "semen", "urinary tract", "granuloma", "ear", "peritoneum")
-mar_animalcols = c("coral", "coral reef", "fish", "gill", "sponge", "crustacean", "crab", "mollusc", "oyster", "marine plankton", "sea anemone", "jellyfish", "hydrozoan", "echinoderm", "starfish", "sea urchin", "zebrafish", "sea squirt", "cetacean", "annelid", "ctenophore", "egg")
-ter_animalcols = c("primate", "mouse", "mouse skin", "rat", "rodent", "shrew", "bat", "canine", "feline", "bovine", "ovine", "sheep", "pig", "horse", "musk", "marsupial", "koala", "frog", "amphibian", "bird", "snake", "insect", "insect nest", "honeybee", "wasp", "tick", "mite", "ant", "mosquito", "spider", "beetle", "termite", "termitarium", "invertebrate", "insect work", "nematode", "parasite", "pitcher plant inquiline", "whole organism")
-plantcols = c("plant", "rhizosphere", "root", "rhizoplane", "phyllosphere", "leaf", "leaf litter", "root associated fungus", "hyphosphere", "wood decay", "compost", "pollen", "seed", "tobacco", "flower", "floral nectar", "tree", "moss", "phytotelma", "ant fungus garden", "shoot", "psyllid", "termite fungus garden", "plant fiber", "straw")
-algaecols = c("algae", "dinoflagellate", "macroalgae", "seagrass", "phycosphere", "periphyton", "phytoplankton")
+humancols = c("human", "human oral", "human nasopharyngeal", "human skin", "human vaginal", 
+              "human reproductive system", "human lung", "human milk", "human blood", "human tracheal", 
+              "human saliva", "human eye", "human bile", "human sputum", "human semen", "human skeleton", 
+              "human urinary tract", "human brain","human viral", "human uterine")
+gutscols = c("gut", "feces", "human gut", "human feces", "mouse gut", "rat gut", "bovine gut", "pig gut", 
+             "sheep gut", "goat gut", "chicken gut", "insect gut", "fish gut", "invertebrate gut", 
+             "shrimp gut", "termite gut", "bear gut", "bat gut", "canine gut", "rabbit gut", 
+             "rumen", "rectal")
+miscbodycols = c("skin", "lung", "stomach", "vaginal", "oral", "milk", "respiratory tract", 
+                 "upper respiratory tract", "oral-nasopharyngeal", "urogenital", "reproductive system", 
+                 "placenta", "urine", "eye", "blood", "liver", "internal organ", "semen", "urinary tract", 
+                 "granuloma", "ear", "peritoneum", "sperm", "bile", "nervous system", "membrane" )
+mar_animalcols = c("coral", "coral reef", "fish", "shark", "gill", "sponge", 
+                   "crustacean", "pancrustacean", "crab", "mollusc", "oyster", 
+                   "zooplankton", "marine plankton", "plankton", 
+                   "cnidarian", "jellyfish", "hydrozoan", "sea anemone", 
+                   "echinoderm", "starfish", "sea urchin", "sea cucumber",
+                   "zebrafish", "sea squirt", "cetacean", "whale fall", "annelid", 
+                   "ctenophore", 
+                   "aquarium", "meiofauna", 
+                   "gonad", "egg")
+ter_animalcols = c("wildlife", "mammal", "primate", "mouse", "mouse skin", "mouse brain", 
+                   "rat", "rodent", "shrew", 
+                   "bat", "canine", "claw, hoof, horn  nail", 
+                   "feline", "bovine", "ovine", "sheep", "pig", "horse", "musk", "marsupial", 
+                   "koala", "frog", "amphibian", "bird", "snake", "insect", "insect nest", 
+                   "bee", "honeybee", "bee bread", 
+                   "wasp", "tick", "mite", "ant", "mosquito", "spider", "beetle", "termite", 
+                   "termitarium", "invertebrate", "insect work", "nematode", "parasite", 
+                   "whole organism", "nest")
+plantcols = c("plant", "stemflow", 
+              "rhizosphere", "root", "rhizoplane", "root associated fungus", "root nodule",
+              "phyllosphere", "leaf", "leaf litter", "hyphosphere",
+              "wood", "wood decay", "compost", "pollen", "seed", 
+              "tobacco", "flower", "floral nectar", "tree", "moss", "phytotelma", "ant fungus garden", 
+              "shoot", "psyllid", "termite fungus garden", "plant fiber", "straw", 
+              "pitcher plant inquiline"  )
+algaecols = c("algae", "dinoflagellate", "macroalgae", "seagrass", "phycosphere", "periphyton", 
+              "phytoplankton", "photosynthetic picoeukaryotic", "symbiotic algae", 
+              "algal bloom")
 saltwatercols = c("seawater", "marine", "estuary", "hydrothermal vent", "cold seep")
-watercols = c("freshwater", "aquatic", "groundwater", "rock porewater", "aquifer", "lake water", "pond", "lagoon", "oasis", "riverine", "tidal flat", "wetland", "hot springs", "cold spring", "salt marsh", "rice paddy", "mangrove", "soda lake", "salt lake", "hypersaline lake", "saline spring", "saltern", "brine", "ice", "snow", "glacier", "glacier lake", "permafrost", "anchialine")
-earthcols = c("soil", "soil crust", "terrestrial", "rock", "sediment", "marine sediment", "freshwater sediment", "alkali sediment", "subsurface", "sand", "beach sand", "peat", "bog", "halite", "volcano", "stromatolite", "cave", "fossil", "mud", "hypolithon", "clay", "bentonite", "ore", "moonmilk")
-industcols = c("wastewater", "bioreactor", "fermentation", "retting", "activated sludge", "anaerobic digester", "sludge", "bioreactor sludge", "decomposition", "biogas fermenter", "cow dung", "manure", "biofilter", "silage", "mine", "mine drainage", "mine tailings", "landfill", "industrial waste", "solid waste", "bioleaching", "biosolids", "poultry litter", "soda lime", "activated carbon", "drinking water", "salt mine", "salt pan", "fertilizer", "biofloc", "ballast water", "interstitial water", "aquaculture", "chemical production", "runoff")
-petrolcols = c("hydrocarbon", "oil", "crude oil", "oil field", "oil sands", "oil production facility", "gas well", "fuel tank", "coal", "tar pit", "shale gas")
+watercols = c("water", "freshwater", "aquatic", "groundwater", "rock porewater", "aquifer", 
+              "lake", "lake water", "soda lake", "salt lake", "hypersaline lake",
+              "reservoir", "watershed", 
+              "glacier lake", "glacier forefield", 
+              "brine", "ice", "snow", "glacier", 
+              "marsh", "salt marsh", "rice paddy", "mangrove", "bog", 
+              "pond", "lagoon", "oasis", "riverine", "tidal flat", "wetland", 
+              "hot springs", "sulfur spring", "cold spring", "saline spring", "saltern", "alkali spring",
+              "permafrost", "anchialine")
+earthcols = c("soil", "soil crust", "terrestrial", "rock", "sediment", "marine sediment", 
+              "freshwater sediment", "alkali sediment", "subsurface", "sand", "beach sand", 
+              "peat", "salt", "halite", "volcano", 
+              "microbialite", "stromatolite", "biocrust", 
+              "cave", "fossil", "mud", 
+              "hypolithon", "clay", "karst", "bentonite", "ore", "moonmilk",
+              "forest", "grassland")
+industcols = c("wastewater", "bioreactor", "fermentation", "retting", "activated sludge", 
+               "anaerobic digester", "sludge", "bioreactor sludge", "decomposition", 
+               "biogas fermenter", "farm", "cow dung", "manure", "biofilter", "silage", "mine", 
+               "mine drainage", "mine tailings", "tailings", "slag", "tin mine", 
+               "landfill", "industrial waste", "solid waste", "leachate", "biochar", 
+               "bioleaching", "biosolids", "poultry litter", "soda lime", 
+               "activated carbon", "bioretention column", "desalination cell", 
+               "drinking water", "salt mine", "salt pan", "fertilizer", "biofloc", 
+               "ballast water", "interstitial water", 
+               "aquaculture", "chemical production", 
+               "pipeline", "runoff")
+petrolcols = c("hydrocarbon", "oil", "crude oil", "oil field", "oil sands", "oil production facility", 
+               "gas well", "fuel tank", "coal", "tar pit", "shale gas")
 electriccols = c("microbial fuel cell", "bioanode", "biocathode", "electrolysis cell")
-citycols = c("indoor", "dust", "urban", "hospital", "clinical", "surface", "money", "steel", "factory", "concrete", "paper pulp", "painting", "parchment", "HVAC", "museum specimen", "medical device", "tomb wall", "tomb", "book", "power plant")
+citycols = c("indoor", "dust", "urban", "hospital", "clinical", "surface", "money", 
+             "steel", "metal", "iron", "masonry", "adhesive", 
+             "factory", "concrete", "paper pulp", "painting", "parchment", 
+             "HVAC", "air conditioner",
+             "cosmetics", "medicine", "medical device", "clothing", "medical waste",
+             "tomb wall", "tomb", "monument", "museum specimen", 
+             "book", "power plant", "spacecraft" )
 aircols = c("air", "aerosol", "outdoor", "cloud")
-microbecols = c("biofilm", "fungus", "endophyte", "microbial mat", "mixed culture", "viral", "symbiont", "epibiont", "lichen", "lichen crust", "aquatic viral", "eukaryotic plankton", "ciliate", "ecological", "ecologicals", "eukaryotic", "microbial eukaryotic", "organismals", "microeukaryotic", "marine picoeukaryotic", "eukaryotic aquatic", "bacterioplankton", "protist")
-foodcols = c("food", "food production", "food fermentation", "honey", "wine", "probiotic", "dietary supplements", "grain", "food contamination", "herbal medicine")
+microbecols = c("biofilm", "biofouling", "fungus", "endophyte", "microbial mat", "mixed culture", "viral", 
+                "symbiont", "epibiont", "lichen", "lichen crust", "aquatic viral", "phage",
+                "prokaryotic", 
+                "eukaryotic", "eukaryotic plankton", "ciliate", "eukaryotic soil", 
+                "ecological", "ecologicals", 
+                "endobiont", "oxygenic photogranule", 
+                "microbial eukaryotic", "organismals", "microeukaryotic", "marine picoeukaryotic", 
+                "microeukaryotic plankton", "marine eukaryotic", "microeukaryotic aquatic", 
+                "eukaryotic aquatic", "bacterioplankton", "protist", "benthos protist")
+foodcols = c("food", "food production", "food fermentation", "food waste", "hydroponics", 
+             "honey", "wine", "probiotic", 
+             "animal product", "dairy", "meat", "winery", "abattoir", "tannin", 
+             "sugarcane bagasse", 
+             "dietary supplements", "grain", "food contamination", "herbal medicine")
 plasticcols = c("plastisphere", "plastic", "flotsam", "nutrient bag")
-synthcols = c("synthetic")
+synthcols = c("synthetic", "simulated", "Winogradsky column")
 unclasscols = c("metagenome", "metagenomes")
 
 
@@ -89,7 +165,19 @@ if (length(new_categories) > 0){new_categories}
 # 2022, added categories
 # "pitcher plant inquiline" "moonmilk" "ore" "goat gut" "marine picoeukaryotic" "eukaryotic aquatic"     
 # "straw" "tomb" "phytoplankton" "peritoneum" "insect work" "protist" "microeukaryotic" "bacterioplankton"    
-
+# 2025, added categories
+# "adhesive", "air conditioner", "alkali spring", "cosmetics", "desalination cell", "masonry", 
+# "animal product", "iron", "oxygenic photogranule", "slag", "tin mine", "stemflow", "sugarcane bagasse", 
+# "sulfur spring", "food waste", "shark", "sperm", "bioretention column", "gonad", "medical waste", 
+# "simulated", "pipeline", "microeukaryotic aquatic", "salt", "nest", "photosynthetic picoeukaryotic", 
+# "bile", "lake", "monument", "metal", "membrane", "whale fall", "endobiont", "reservoir", "tannin", "abattoir", 
+# "leachate", "microeukaryotic plankton", "biochar", "karst", "water", "mouse brain", "symbiotic algae", 
+# "biofouling", "Winogradsky column", "phage", "glacier forefield", "grassland", "rectal", "medicine", 
+# "bee bread", "bear gut", "clothing", "sea cucumber", "spacecraft", "microbialite", "root nodule", 
+# "claw, hoof, horn  nail", "algal bloom", "marine eukaryotic", "winery", "hydroponics", "cnidarian", 
+# "farm", "wildlife", "human uterine", "zooplankton", "forest", "meiofauna", "marsh", "benthos protist", 
+# "plankton", "aquarium", "dairy", "rabbit gut", "rumen", "watershed", "meat", "tailings", "eukaryotic soil", 
+# "mammal", "bat gut", "prokaryotic", "canine gut", "wood", "nervous system", "biocrust", "pancrustacean", "bee"
 
 # break into two halves, for main and sub graphs
 top50 = top100[51:100]

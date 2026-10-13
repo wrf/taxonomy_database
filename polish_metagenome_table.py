@@ -3,8 +3,9 @@
 # polish_metagenome_table.py
 # v2022-01-07
 # v2022-06-28 catch for double-decimal deg-min-sec format
+# v2026-10-13 fix re search syntax
 
-'''polish_metagenome_table.py  last modified 2022-01-07
+'''polish_metagenome_table.py  last modified 2026-10-13
     tidy up formats, fix lat-long info
 
 polish_metagenome_table.py -i metagenomes_ext.tab > metagenomes_latlon-fixed.tab
@@ -39,7 +40,7 @@ def two_part_latlon(latlon, debug=False):
 	# most basic case
 	#55.398487 10.420596
 	#SRA172288	8L	SRS646256	749907	sediment metagenome	49.33598. 57.49939	Aug-2009	NA	Canada: Newfoundland	sediment metagenome
-	rematch = re.search("(-?[.\d]+) (-?[.\d]+)", latlon)
+	rematch = re.search(r"(-?[.\d]+) (-?[.\d]+)", latlon)
 	if rematch:
 		latitude = "{}".format(rematch.group(1))
 		longitude = "{}".format(rematch.group(2))
@@ -54,7 +55,7 @@ def two_part_latlon(latlon, debug=False):
 	#SRA123268	LAO-A03-16S	SRS526732	527639	wastewater metagenome	49.5134139o, 006.0179250o	2011-02-23	NA	Luxembourg: Schifflange	wastewater metagenome
 	#SRA123258	LAO-A01-16S	SRS526724	527639	wastewater metagenome	49.5134139?, 006.0179250?	2010-10-04	NA	Luxembourg: Schifflange	wastewater metagenome
 	#SRA175088	BC4_2012_CH4SIP	SRS659670	433727	hot springs metagenome	49.9642500A??, -116.0266500A??		2012	NA	Canada: Buhl Creek	hot springs metagenome
-	rematch = re.search("(-?[.\d]+)[A\?,o]+ (-?[.\d]+)[A\?o]?", latlon)
+	rematch = re.search(r"(-?[.\d]+)[A\?,o]+ (-?[.\d]+)[A\?o]?", latlon)
 	if rematch:
 		latitude = "{}".format(rematch.group(1))
 		longitude = "{}".format(rematch.group(2))
@@ -62,7 +63,7 @@ def two_part_latlon(latlon, debug=False):
 
 	# using underscores to separate numbers, and no decimal place
 	#SRA172088	673Cage	SRS645239	1436733	rat gut metagenome	4075_N, 11188_W	2/27/14	NA	Salt Lake City UT	rat gut metagenome
-	rematch = re.search("(\d+)_?([NS]), (\d+)_?([EW])", latlon)
+	rematch = re.search(r"(\d+)_?([NS]), (\d+)_?([EW])", latlon)
 	if rematch:
 		latitude = "{}.{}".format(rematch.group(1)[:-2], rematch.group(1)[-2:])
 		lat_hemi = rematch.group(2)
@@ -78,7 +79,7 @@ def two_part_latlon(latlon, debug=False):
 	#SRA050547	PLANT_1	SRS450931	1348798	terrestrial metagenome	60?58N, 7?31E	NA	Plant root	Norway: Finse	terrestrial metagenome
 	#SRA143595	RedSea_2.5m_mixing	SRS619147	408172	marine metagenome	29?28N 34?55E	05.02.2012	10 liters marine bulk water	Gulf of Aqaba	marine metagenome
 	#SRA095215	V6	SRS463186	452919	ice metagenome	77?30?S 106?00?E	Jan-1995/Jan-1998	NA	Antarctica: Lake Vostok	ice metagenome
-	rematch = re.search("(\d+)\?(\d+)\??([NS]),? (\d+)\?(\d+)\??([EW])", latlon)
+	rematch = re.search(r"(\d+)\?(\d+)\??([NS]),? (\d+)\?(\d+)\??([EW])", latlon)
 	if rematch:
 		latitude = "{}.{}".format(rematch.group(1),rematch.group(2))
 		lat_hemi = rematch.group(3)
@@ -94,7 +95,7 @@ def two_part_latlon(latlon, debug=False):
 	#SRA092129	Athabasca_biofilm	SRS455051	718308	biofilm metagenome	56.72?N, 111.40?W	23-Sep-2010	NA	Canada	biofilm metagenome
 	#SRA129301	Influent sewage	SRS543595	527639	wastewater metagenome	31.3?N 121.5?E	2013-1-7	NA	China: Shanghai, Quyang	wastewater metagenome
 	#21.5A??N 100.5A??E
-	rematch = re.search("([.\d]+)[A\?]+([NS]),? ([.\d]+)[A\?]+([EW])", latlon)
+	rematch = re.search(r"([.\d]+)[A\?]+([NS]),? ([.\d]+)[A\?]+([EW])", latlon)
 	if rematch:
 		latitude = "{}".format(rematch.group(1))
 		lat_hemi = rematch.group(2)
@@ -108,7 +109,7 @@ def two_part_latlon(latlon, debug=False):
 
 	# where NS and EW are switched
 	#SRA073595	Thr-B	SRS415117	527640	microbial mat metagenome	7649W, 2443N	2/27/10	NA	Bahamas: Highborne Cay	microbial mat metagenome
-	rematch = re.search("(\d+)_?([EW]), (\d+)_?([NS])", latlon)
+	rematch = re.search(r"(\d+)_?([EW]), (\d+)_?([NS])", latlon)
 	if rematch:
 		latitude = "{}.{}".format(rematch.group(3)[:-2], rematch.group(3)[-2:])
 		lat_hemi = rematch.group(4)
@@ -122,7 +123,7 @@ def two_part_latlon(latlon, debug=False):
 
 	# where o is used as degree sign
 #SRA140230	D_42	SRS559158	410658	soil metagenome	37o37N, 101o12E	29-Aug-2011	NA	China: Qinghai-Tibetan Plateau	soil metagenome
-	rematch = re.search("(\d+)o(\d+)([NS]), (\d+)o(\d+)([EW])", latlon)
+	rematch = re.search(r"(\d+)o(\d+)([NS]), (\d+)o(\d+)([EW])", latlon)
 	if rematch:
 		latitude = "{}.{}".format(rematch.group(1),rematch.group(2))
 		lat_hemi = rematch.group(3)
@@ -136,7 +137,7 @@ def two_part_latlon(latlon, debug=False):
 
 	# way off, as NS:EW XX:YY
 	#SRA092006	BLKP83	SRS470040	410658	soil metagenome	N:E 42.4021:128.0947	2010-06-05	NA	China	soil metagenome
-	rematch = re.search("([NS]):([EW]) ([.\d]+):([.\d]+)", latlon)
+	rematch = re.search(r"([NS]):([EW]) ([.\d]+):([.\d]+)", latlon)
 	if rematch:
 		latitude = "{}".format(rematch.group(3))
 		lat_hemi = rematch.group(1)
@@ -150,7 +151,7 @@ def two_part_latlon(latlon, debug=False):
 
 	# degree minute second separated by ?, with NS EW
 	#SRA045429	pig65_colon_med_16S_muc	SRS455279	1176744	pig metagenome	42?02?05?N 93?37?12?W	2010-01-12	NA	USA: Ames, Iowa	pig metagenome
-	rematch = re.search("(\d+)\?(\d+)\?(\d+)\?([NS]) (\d+)\?(\d+)\?(\d+)\?([EW])", latlon)
+	rematch = re.search(r"(\d+)\?(\d+)\?(\d+)\?([NS]) (\d+)\?(\d+)\?(\d+)\?([EW])", latlon)
 	if rematch:
 		latmin = float(rematch.group(2))/60 + float(rematch.group(3))/3600
 		lonmin = float(rematch.group(6))/60 + float(rematch.group(7))/3600
@@ -166,7 +167,7 @@ def two_part_latlon(latlon, debug=False):
 
 	# degree minute second by ? then nothing for min-sec
 	#37??3610N, 127??0740E
-	rematch = re.search("(\d+)\?\?(\d\d)(\d\d)([NS]), (\d+)\?\?(\d\d)(\d\d)([EW])", latlon)
+	rematch = re.search(r"(\d+)\?\?(\d\d)(\d\d)([NS]), (\d+)\?\?(\d\d)(\d\d)([EW])", latlon)
 	if rematch:
 		latmin = float(rematch.group(2))/60 + float(rematch.group(3))/3600
 		lonmin = float(rematch.group(6))/60 + float(rematch.group(7))/3600
@@ -184,7 +185,7 @@ def two_part_latlon(latlon, debug=False):
 	#SRA173834	201107FF13	SRS652490	410658	soil metagenome	60A??581.59N; 15A??4759.30E	juil-11	NA	Lamborn	soil metagenome
 	#54A??1832,24N; 2A??414,78W
 	#41A??1338.93S 175A??2848.81E
-	rematch = re.search("(\d+)A\?\?(\d\d)([,.\d]+)([NS]);? (\d+)A\?\?(\d\d)([,.\d]+)([EW])", latlon)
+	rematch = re.search(r"(\d+)A\?\?(\d\d)([,.\d]+)([NS]);? (\d+)A\?\?(\d\d)([,.\d]+)([EW])", latlon)
 	if rematch:
 		latmin = float(rematch.group(2))/60 + float(rematch.group(3).replace(",","."))/3600
 		lonmin = float(rematch.group(6))/60 + float(rematch.group(7).replace(",","."))/3600
@@ -199,7 +200,7 @@ def two_part_latlon(latlon, debug=False):
 		return latitude, longitude
 
 	#N20?a?33?a?57.9?a? E110?a?04?a?25.2?a?
-	rematch = re.search("([NS])(\d+)\?a\?(\d+)\?a\?([.\d]+) ([EW])(\d+)\?a\?(\d+)\?a\?([.\d]+)", latlon)
+	rematch = re.search(r"([NS])(\d+)\?a\?(\d+)\?a\?([.\d]+) ([EW])(\d+)\?a\?(\d+)\?a\?([.\d]+)", latlon)
 	if rematch:
 		latmin = float(rematch.group(2))/60 + float(rematch.group(3))/3600
 		lonmin = float(rematch.group(6))/60 + float(rematch.group(7))/3600
@@ -214,7 +215,7 @@ def two_part_latlon(latlon, debug=False):
 		return latitude, longitude
 
 	#SRA206241	A	SRS775673	1348798	terrestrial metagenome	34?35.80?N, 104?30.05?E	08-Jan-2013	NA	China: Jinjia Cave, Zhang County, Gansu Province	terrestrial metagenome
-	rematch = re.search("(\d+)\?([.\d]+)\?([NS]), (\d+)\?([.\d]+)\?([EW])", latlon)
+	rematch = re.search(r"(\d+)\?([.\d]+)\?([NS]), (\d+)\?([.\d]+)\?([EW])", latlon)
 	if rematch:
 		latmin = float(rematch.group(2))/60
 		lonmin = float(rematch.group(5))/60
@@ -250,7 +251,7 @@ def one_part_latlon(latlon, debug=False):
 
 	# A?? separated degrees with decimal minutes
 	#SRA169453	VAG_001	SRS628861	412755	marine sediment metagenome	-36A??30.783,-73A??01.083	14-Dec-2011	NA	Chile:Concepcion	marine sediment metagenome
-	rematch = re.search("(-?\d+)A\?\?([.\d]+),(-?\d+)A\?\?([.\d]+)", latlon)
+	rematch = re.search(r"(-?\d+)A\?\?([.\d]+),(-?\d+)A\?\?([.\d]+)", latlon)
 	if rematch:
 		latmin = float(rematch.group(2))/60
 		lonmin = float(rematch.group(4))/60
@@ -260,7 +261,7 @@ def one_part_latlon(latlon, debug=False):
 
 	# basically correct, / separator
 	#SRA116868	N2	SRS518857	717931	groundwater metagenome	35.97730333/84.27347358	Nov-2008	NA	USA: Tennessee	groundwater metagenome
-	rematch = re.search("(-?[.\d]+)/(-?[.\d]+)", latlon)
+	rematch = re.search(r"(-?[.\d]+)/(-?[.\d]+)", latlon)
 	if rematch:
 		latitude = "{}".format(rematch.group(1))
 		longitude = "{}".format(rematch.group(2))
@@ -268,7 +269,7 @@ def one_part_latlon(latlon, debug=False):
 
 	#SRA127585	municipalAS_12	SRS543795	942017	activated sludge metagenome	34?2824.45S_58?358.42W	2013.04.10	NA	Buenos Aires	activated sludge metagenome
 	#SRA137650	pmoA_seep1	SRS557364	410658	soil metagenome	60?5318,14N,68?4205,75E	19-Jul-2012	NA	Russia: western siberia:khanty-mansiysk	soil metagenome
-	rematch = re.search("(\d+)\?(\d\d)([,.\d]+)([NS])[,_](\d+)\?(\d\d)([,.\d]+)([EW])", latlon)
+	rematch = re.search(r"(\d+)\?(\d\d)([,.\d]+)([NS])[,_](\d+)\?(\d\d)([,.\d]+)([EW])", latlon)
 	if rematch:
 		latmin = float(rematch.group(2))/60 + float(rematch.group(3).replace(",","."))/3600
 		lonmin = float(rematch.group(6))/60 + float(rematch.group(7).replace(",","."))/3600
@@ -301,7 +302,7 @@ def one_part_latlon(latlon, debug=False):
 def six_part_latlon(latlon, debug=False):
 	# presumably degree minute second
 	#SRA179448	Sed4	SRS685766	1169740	aquatic metagenome	63A? 33 23.4, 12A? 37 29.7	6/17/10	NA	Sweden: Digern_st_rnen	aquatic metagenome
-	rematch = re.search("(\d+)A\? (\d+) ([.\d]+), (\d+)A\? (\d+) ([.\d]+)", latlon)
+	rematch = re.search(r"(\d+)A\? (\d+) ([.\d]+), (\d+)A\? (\d+) ([.\d]+)", latlon)
 	if rematch:
 		latmin = float(rematch.group(2))/60 + float(rematch.group(3))/3600
 		lonmin = float(rematch.group(5))/60 + float(rematch.group(6))/3600
@@ -312,7 +313,7 @@ def six_part_latlon(latlon, debug=False):
 	#48? 15 N 6? 22 E
 	#10? 8 S, 145? 35 E
 	#15? 36.675 S, 167? 01.258 E
-	rematch = re.search("(\d+)\?? ([.\d]+) ([NS]),? (\d+)\?? ([.\d]+) ([EW])", latlon)
+	rematch = re.search(r"(\d+)\?? ([.\d]+) ([NS]),? (\d+)\?? ([.\d]+) ([EW])", latlon)
 	if rematch:
 		latmin = float(rematch.group(2))/60
 		lonmin = float(rematch.group(5))/60
@@ -327,7 +328,7 @@ def six_part_latlon(latlon, debug=False):
 		return latitude, latitude
 
 	#22o 46O? S; 43o 41O? W
-	rematch = re.search("(\d+)o (\d+)O\? ([NS]); (\d+)o (\d+)O\? ([EW])", latlon)
+	rematch = re.search(r"(\d+)o (\d+)O\? ([NS]); (\d+)o (\d+)O\? ([EW])", latlon)
 	if rematch:
 		latmin = float(rematch.group(2))/60
 		lonmin = float(rematch.group(5))/60
@@ -342,7 +343,7 @@ def six_part_latlon(latlon, debug=False):
 		return latitude, latitude
 
 	#S 20 3.229502 W 176 8.015363
-	rematch = re.search("([NS]) (\d+) ([.\d]+) ([EW]) (\d+) ([.\d]+)", latlon)
+	rematch = re.search(r"([NS]) (\d+) ([.\d]+) ([EW]) (\d+) ([.\d]+)", latlon)
 	if rematch:
 		latmin = float(rematch.group(3))/60
 		lonmin = float(rematch.group(6))/60
@@ -357,7 +358,7 @@ def six_part_latlon(latlon, debug=False):
 		return latitude, latitude
 
 	#VT grassland: 44.1.912 N 72.7.769 W
-	rematch = re.search("(\d+)\.([.\d]+) ([NS]) (\d+)\.([.\d]+) ([EW])", latlon)
+	rematch = re.search(r"(\d+)\.([.\d]+) ([NS]) (\d+)\.([.\d]+) ([EW])", latlon)
 	if rematch:
 		latmin = float(rematch.group(2))/60
 		lonmin = float(rematch.group(5))/60
@@ -372,7 +373,7 @@ def six_part_latlon(latlon, debug=False):
 		return latitude, latitude
 
 	#N60 34 56.3 E14 38 20.5
-	rematch = re.search("([NS])(\d+) (\d+) ([.\d]+) ([EW])(\d+) (\d+) ([.\d]+)", latlon)
+	rematch = re.search(r"([NS])(\d+) (\d+) ([.\d]+) ([EW])(\d+) (\d+) ([.\d]+)", latlon)
 	if rematch:
 		latmin = float(rematch.group(3))/60 + float(rematch.group(4).replace(",","."))/3600
 		lonmin = float(rematch.group(7))/60 + float(rematch.group(8).replace(",","."))/3600
@@ -389,7 +390,7 @@ def six_part_latlon(latlon, debug=False):
 	# presumably just degree and minutes, though this should be southern hemisphere
 	# return None for now #TODO
 	#SRA169412	Kariega_Water_mouth	SRS628654	1169740	aquatic metagenome	33A?? 406 Lat, 26A?? 410 Long	19-Apr-2011	Water column	South Africa: Kariega Estuary	aquatic metagenome
-	rematch = re.search("(\d+)A\?\? (\d+) Lat, (\d+)A\?\? (\d+) Long", latlon)
+	rematch = re.search(r"(\d+)A\?\? (\d+) Lat, (\d+)A\?\? (\d+) Long", latlon)
 	if rematch:
 		latmin = float(rematch.group(2))/60
 		lonmin = float(rematch.group(4))/60
@@ -409,7 +410,7 @@ def six_part_latlon(latlon, debug=False):
 def four_part_latlon(latlon, debug=False):
 	# presumably degree minute second separated by A?? with NS, EW
 	#SRA172745	Tenerias	SRS647989	717931	groundwater metagenome	25A??32A??10 N, 100A??58A??55 W	Oct-2011NA	Mexico: State of Coahuila	groundwater metagenome
-	rematch = re.search("(\d+)A\?\?(\d+)A\?\?(\d+) ([NS]), (\d+)A\?\?(\d+)A\?\?(\d+) ([EW])", latlon)
+	rematch = re.search(r"(\d+)A\?\?(\d+)A\?\?(\d+) ([NS]), (\d+)A\?\?(\d+)A\?\?(\d+) ([EW])", latlon)
 	if rematch:
 		latmin = float(rematch.group(2))/60 + float(rematch.group(3))/3600
 		lonmin = float(rematch.group(6))/60 + float(rematch.group(7))/3600
@@ -425,7 +426,7 @@ def four_part_latlon(latlon, debug=False):
 
 	# mostly normal, includes A?? NS, EW
 	#SRA172235	C1	SRS649280	1515737	money metagenome	28.6100A?? N, 77.2300A?? E	2013	NA	India	money metagenome
-	rematch = re.search("([.\d]+)A\?\? ([NS]), ([.\d]+)A\?\? ([EW])", latlon)
+	rematch = re.search(r"([.\d]+)A\?\? ([NS]), ([.\d]+)A\?\? ([EW])", latlon)
 	if rematch:
 		latitude = "{}".format(rematch.group(1))
 		lat_hemi = rematch.group(2)
@@ -439,7 +440,7 @@ def four_part_latlon(latlon, debug=False):
 
 	# degree minute with o as degree symbol NS, EW
 	#SRA170498	454Reads_06037.sff	SRS637056	1041057	sea squirt metagenome	17o55 S, 177o16 E	NA	NA	Fiji	sea squirt metagenome
-	rematch = re.search("(\d+)o(\d+) ([NS]), (\d+)o(\d+) ([EW])", latlon)
+	rematch = re.search(r"(\d+)o(\d+) ([NS]), (\d+)o(\d+) ([EW])", latlon)
 	if rematch:
 		latmin = float(rematch.group(2))/60
 		lonmin = float(rematch.group(5))/60
@@ -455,7 +456,7 @@ def four_part_latlon(latlon, debug=False):
 
 	# degree minute with . as separator
 	#DRA011885	SAMD00291244	DRS180442	412755	marine sediment metagenome	41.10.5983 N 142.12.0328 E	2011-11-14	NA	Japan:off Shimokita Peninsula	AMPLICON	METAGENOMIC	PCR
-	rematch = re.search("(\d+)\.(\d+)\.(\d+) ([NS]), (\d+)\.(\d+)\.(\d+) ([EW])", latlon)
+	rematch = re.search(r"(\d+)\.(\d+)\.(\d+) ([NS]), (\d+)\.(\d+)\.(\d+) ([EW])", latlon)
 	if rematch:
 		latmin = float(rematch.group(2))/60 + float(rematch.group(3))/3600
 		lonmin = float(rematch.group(6))/60 + float(rematch.group(7))/3600
@@ -492,7 +493,7 @@ def fix_date_formats(rawdate):
               "Jul":"07", "Aug":"08", "Sep":"09", "Oct":"10", "Nov":"11", "Dec":"12" }
 
 	# if date is in YEAR-MO-DA format, but could include words on either side
-	rematch = re.search("(\d\d\d\d)-(\d\d)-(\d\d)", rawdate)
+	rematch = re.search(r"(\d\d\d\d)-(\d\d)-(\d\d)", rawdate)
 	if rematch:
 		year, month, day = rematch.groups()
 		ymd_format = "{}-{}-{}".format( year, month, day )
@@ -500,7 +501,7 @@ def fix_date_formats(rawdate):
 
 	# if date is DD-Mmm-YYYY format
 	# 4 \w are used to allow for mistaken use of full months
-	rematch = re.search("^(\d\d)-(\w+)-(\d\d\d\d)$", rawdate)
+	rematch = re.search(r"^(\d\d)-(\w+)-(\d\d\d\d)$", rawdate)
 	if rematch:
 		day, month, year = rematch.groups()
 		monthnum = months.get(month[0:3], "00")
@@ -508,12 +509,12 @@ def fix_date_formats(rawdate):
 		return ymd_format
 
 	# if date is only YEAR-MO format
-	rematch = re.search("^(\d\d\d\d)-(\d\d)$", rawdate)
+	rematch = re.search(r"^(\d\d\d\d)-(\d\d)$", rawdate)
 	if rematch:
 		return rawdate + "-00"
 
 	# if date is Mmm-YYYY format
-	rematch = re.search("^(\w+)-(\d\d\d\d)$", rawdate)
+	rematch = re.search(r"^(\w+)-(\d\d\d\d)$", rawdate)
 	if rematch:
 		month, year = rematch.groups()
 		monthnum = months.get(month[0:3], "00")
@@ -521,7 +522,7 @@ def fix_date_formats(rawdate):
 		return ymd_format
 
 	# if date is only YEAR
-	rematch = re.search("^(\d\d\d\d)$", rawdate)
+	rematch = re.search(r"^(\d\d\d\d)$", rawdate)
 	if rematch:
 		return rawdate + "-00-00"
 
@@ -1101,8 +1102,8 @@ def main(argv, wayout):
 
 			if bad_latlon is False:
 				# check for final errors in 4-part
-				latmatch = re.search("^(-?[.\d]+)$", latitude)
-				lonmatch = re.search("^(-?[.\d]+)$", longitude)
+				latmatch = re.search(r"^(-?[.\d]+)$", latitude)
+				lonmatch = re.search(r"^(-?[.\d]+)$", longitude)
 				if not latmatch or not lonmatch:
 					latitude, longitude = four_part_latlon(raw_latlon)
 					if latitude is None:

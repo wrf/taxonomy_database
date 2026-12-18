@@ -324,7 +324,7 @@ def parse_tar_metadata(
             if debug_counters["foldercounter"] % 100000 == 0:
                 tar.members.clear()
                 memory_mb = resource.getrusage( resource.RUSAGE_SELF  ).ru_maxrss / 1024
-                err_handle.write( "# {} folders, {} samples, {} experiments   {}".format(
+                err_handle.write( "# {} folders, {} samples, {} experiments, {} attributes  {}\n".format(
                     #"{} attributes, {} tar members cached, "
                     #"{:.1f} MB peak RAM  {}\n".format(
                         debug_counters["foldercounter"],

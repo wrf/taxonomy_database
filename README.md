@@ -39,7 +39,7 @@ Then generate the summary barplot using the R script:
 `Rscript taxon_barplot.R wgs_selector_tsa_only_20220606.w_king.tsv`
 
 ## counting phyla from all of NCBI SRA ##
-As of December 2025, [NCBI SRA](https://www.ncbi.nlm.nih.gov/sra) has over 38 million samples. Previously in 2025, [NCBI Trace Archive](https://trace.ncbi.nlm.nih.gov/Traces/index.html?view=mirroring) had over 16M samples, and before in May 2021 it contained over 10M entries, accounting for [22 petabases](https://trace.ncbi.nlm.nih.gov/Traces/sra/sra_stat.cgi) (quadruple increase from 6 petabases at the end of 2017). 
+As of December 2026, [NCBI SRA](https://www.ncbi.nlm.nih.gov/sra) has over 44 million samples. Previously in 2025, it was 38 million. In 2021, [NCBI Trace Archive](https://trace.ncbi.nlm.nih.gov/Traces/index.html?view=mirroring) had over 16M samples, and before in May 2021 it contained over 10M entries, accounting for [22 petabases](https://trace.ncbi.nlm.nih.gov/Traces/sra/sra_stat.cgi) (quadruple increase from 6 petabases at the end of 2017). 
 
 ![sra_stat_20241025.double_plot.png](https://github.com/wrf/taxonomy_database/blob/master/images/sra_stat_20241025.double_plot.png)
 
